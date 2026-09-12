@@ -1,0 +1,19 @@
+﻿<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#C8B8FF"/>
+      <stop offset="1" stop-color="#FFB3E6"/>
+    </linearGradient>
+    <clipPath id="c">
+      <rect width="32" height="32" rx="8"/>
+    </clipPath>
+  </defs>
+  <!-- Background -->
+  <rect width="32" height="32" rx="8" fill="#211F2A"/>
+  <!-- Magic wand star shape -->
+  <path d="M16 5 L17.8 12.5 L25 14 L17.8 15.5 L16 23 L14.2 15.5 L7 14 L14.2 12.5 Z" fill="url(#g)"/>
+  <!-- Small sparkles -->
+  <circle cx="24.5" cy="8" r="1.8" fill="#C8B8FF" opacity="0.75"/>
+  <circle cx="8.5" cy="23" r="1.4" fill="#FFB3E6" opacity="0.7"/>
+  <circle cx="23" cy="22" r="1" fill="#C8B8FF" opacity="0.5"/>
+</svg>

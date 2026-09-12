@@ -1,0 +1,557 @@
+﻿<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <link rel="icon" type="image/svg+xml" href="favicon.svg">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Label Remover - Strip Metadata Instantly</title>
+    <meta name="description" content="Remove AI labels from images. Strips C2PA, XMP, EXIF metadata in browser. Batch support, EXIF viewer, offline.">
+    <meta property="og:title" content="AI Label Remover">
+    <meta property="og:description" content="Strip AI metadata from images instantly. 100% browser-based, no upload needed.">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,1,0" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/exifr@7.1.3/dist/lite.umd.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+<style>
+:root {
+    --bg:#0F0D13;--surface:#1A1825;--card:#211F2A;--high:#2C2A36;--top:#383545;
+    --primary:#C8B8FF;--on-primary:#2D1F5E;--prim-cont:#4A3880;
+    --secondary:#C9BFDD;--outline:#8A8596;--out-var:#46424F;
+    --success:#6DD58C;--error:#FFB4AB;--warning:#FFCC66;
+    --text:#E6E0F0;--text-dim:#9C97A8;
+    --r-sm:10px;--r-md:16px;--r-lg:24px;--r-xl:32px;--r-full:9999px;
+    --ease:cubic-bezier(0.2,0,0,1);--dur:350ms;
+}
+[data-theme="light"] {
+    --bg:#FFFBFE;--surface:#F7F2FA;--card:#EEEAF6;--high:#E5E0ED;--top:#DDD8E8;
+    --primary:#6750A4;--on-primary:#FFFFFF;--prim-cont:#EADDFF;
+    --secondary:#625B71;--outline:#79747E;--out-var:#CAC4D0;
+    --success:#1C6E35;--error:#B3261E;--warning:#7A4F00;
+    --text:#1C1B1F;--text-dim:#49454F;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:'Outfit',sans-serif;min-height:100vh;transition:background var(--dur) var(--ease),color var(--dur) var(--ease);overflow-x:hidden}
+[data-theme="dark"] body::before{content:'';position:fixed;width:700px;height:700px;top:-250px;left:-200px;background:radial-gradient(circle,rgba(74,56,128,0.28) 0%,transparent 65%);border-radius:50%;pointer-events:none;z-index:0}
+[data-theme="dark"] body::after{content:'';position:fixed;width:500px;height:500px;bottom:-150px;right:-150px;background:radial-gradient(circle,rgba(200,80,200,0.12) 0%,transparent 65%);border-radius:50%;pointer-events:none;z-index:0}
+
+/* NAV */
+nav{position:sticky;top:0;z-index:50;background:var(--bg);border-bottom:1px solid var(--out-var);padding:0 24px;height:64px;display:flex;align-items:center;justify-content:space-between;backdrop-filter:blur(16px);transition:background var(--dur) var(--ease)}
+.brand{display:flex;align-items:center;gap:10px;font-size:1.05rem;font-weight:700}
+.brand-icon{width:36px;height:36px;border-radius:10px;background:var(--prim-cont);display:flex;align-items:center;justify-content:center}
+.brand-icon .material-symbols-rounded{font-size:20px;color:var(--primary)}
+.icon-btn{width:42px;height:42px;border-radius:var(--r-full);background:transparent;border:1px solid var(--out-var);color:var(--text);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all 200ms ease}
+.icon-btn:hover{background:var(--high)}
+.icon-btn .material-symbols-rounded{font-size:20px}
+
+/* MAIN */
+main{position:relative;z-index:1;max-width:960px;margin:0 auto;padding:40px 24px 100px;display:flex;flex-direction:column;gap:32px}
+
+/* PAGE TITLE - 1 line */
+.page-title{text-align:center;padding:8px 0 4px}
+.page-title h1{font-size:clamp(1.6rem,4vw,2.2rem);font-weight:800;letter-spacing:-0.02em;display:inline-flex;align-items:center;gap:12px}
+.page-title h1 .grad{background:linear-gradient(130deg,var(--primary) 20%,#FFB3E6 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.page-title-sub{font-size:0.88rem;color:var(--outline);margin-top:6px}
+
+/* UPLOAD ZONE */
+.upload-zone{border:2px dashed var(--out-var);border-radius:var(--r-xl);padding:52px 32px;cursor:pointer;text-align:center;background:var(--card);display:flex;flex-direction:column;align-items:center;gap:16px;transition:all var(--dur) var(--ease)}
+.upload-zone:hover,.upload-zone.dragover{border-color:var(--primary);background:var(--high)}
+.upload-icon{width:72px;height:72px;border-radius:50%;background:var(--prim-cont);display:flex;align-items:center;justify-content:center;transition:transform var(--dur) var(--ease)}
+.upload-icon .material-symbols-rounded{font-size:36px;color:var(--primary)}
+.upload-zone:hover .upload-icon,.upload-zone.dragover .upload-icon{transform:translateY(-8px) scale(1.06)}
+.upload-title{font-size:1.15rem;font-weight:700}
+.upload-sub{font-size:0.85rem;color:var(--outline)}
+
+/* BUTTONS */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:none;border-radius:var(--r-full);padding:0 24px;height:48px;font-family:inherit;font-size:0.93rem;font-weight:600;cursor:pointer;transition:all 200ms ease;text-decoration:none;white-space:nowrap}
+.btn .material-symbols-rounded{font-size:18px}
+.btn-primary{background:var(--primary);color:var(--on-primary);box-shadow:0 4px 20px rgba(200,184,255,0.2)}
+.btn-primary:hover{filter:brightness(1.1);transform:translateY(-2px)}
+.btn-ghost{background:var(--high);color:var(--text)}
+.btn-ghost:hover{background:var(--top)}
+.btn-success{background:rgba(109,213,140,0.15);color:var(--success);border:1.5px solid rgba(109,213,140,0.3)}
+.btn-success:hover{background:rgba(109,213,140,0.25);transform:translateY(-2px)}
+.btn-sm{height:38px;padding:0 16px;font-size:0.82rem}
+.btn-sm .material-symbols-rounded{font-size:16px}
+
+/* PASTE HINT */
+.paste-hint{display:flex;align-items:center;justify-content:center;gap:8px;font-size:0.82rem;color:var(--outline);margin-top:6px}
+.kbd{background:var(--high);border:1px solid var(--out-var);border-radius:6px;padding:2px 8px;font-size:0.78rem;font-family:monospace;color:var(--text-dim)}
+
+/* QUALITY SLIDER */
+.quality-wrap{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:14px 20px;background:var(--card);border-radius:var(--r-lg);border:1px solid var(--out-var)}
+.quality-label{display:flex;align-items:center;gap:8px;font-size:0.88rem;font-weight:600;white-space:nowrap}
+.quality-label .material-symbols-rounded{font-size:18px;color:var(--primary)}
+input[type="range"]{flex:1;min-width:100px;-webkit-appearance:none;height:5px;border-radius:var(--r-full);background:var(--out-var);outline:none}
+input[type="range"]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;border-radius:50%;background:var(--primary);cursor:pointer;transition:transform 200ms}
+input[type="range"]::-webkit-slider-thumb:hover{transform:scale(1.2)}
+.quality-val{font-size:0.95rem;font-weight:700;color:var(--primary);min-width:40px;text-align:right}
+.quality-note{font-size:0.75rem;color:var(--outline);white-space:nowrap}
+
+/* QUEUE */
+.queue-header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
+.queue-title{font-size:1rem;font-weight:700;display:flex;align-items:center;gap:8px}
+.queue-badge{background:var(--prim-cont);color:var(--primary);font-size:0.75rem;font-weight:700;padding:2px 10px;border-radius:var(--r-full)}
+.queue-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}
+
+/* IMAGE CARD */
+.img-card{background:var(--card);border-radius:var(--r-lg);border:1px solid var(--out-var);overflow:hidden;display:flex;flex-direction:column;transition:border-color 400ms,transform 200ms}
+.img-card:hover{transform:translateY(-2px)}
+.img-card.done{border-color:rgba(109,213,140,0.45)}
+.img-card.error{border-color:rgba(255,180,171,0.45)}
+.card-thumb-wrap{position:relative}
+.card-thumb{width:100%;height:180px;object-fit:cover;background:var(--high);display:block;transition:opacity 400ms}
+.card-thumb-badge{position:absolute;top:10px;right:10px;background:rgba(0,0,0,0.65);backdrop-filter:blur(6px);color:var(--success);padding:4px 10px;border-radius:var(--r-full);font-size:0.73rem;font-weight:700;display:none;align-items:center;gap:5px;border:1px solid rgba(109,213,140,0.3)}
+.card-thumb-badge .material-symbols-rounded{font-size:13px}
+.img-card.done .card-thumb-badge{display:flex}
+.card-body{padding:12px 14px 14px;display:flex;flex-direction:column;gap:9px;flex:1}
+.card-name{font-size:0.85rem;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card-meta{font-size:0.73rem;color:var(--text-dim);display:flex;gap:10px}
+.status-pill{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:var(--r-full);font-size:0.75rem;font-weight:600;width:fit-content}
+.status-pill .material-symbols-rounded{font-size:13px}
+.status-pill.processing{background:rgba(200,184,255,0.15);color:var(--primary)}
+.status-pill.done{background:rgba(109,213,140,0.15);color:var(--success)}
+.status-pill.error{background:rgba(255,180,171,0.15);color:var(--error)}
+.card-prog{height:3px;background:var(--out-var);border-radius:var(--r-full);overflow:hidden}
+.card-prog-fill{height:100%;background:linear-gradient(90deg,var(--primary),#FFB3E6);border-radius:var(--r-full);width:0%;transition:width 350ms var(--ease)}
+.exif-toggle{background:none;border:none;cursor:pointer;color:var(--text-dim);font-family:inherit;font-size:0.78rem;display:flex;align-items:center;gap:5px;padding:0;transition:color 200ms}
+.exif-toggle:hover{color:var(--primary)}
+.exif-toggle .material-symbols-rounded{font-size:15px;transition:transform 250ms}
+.exif-toggle.open .material-symbols-rounded{transform:rotate(180deg)}
+.exif-panel{display:none;background:var(--high);border-radius:var(--r-sm);padding:10px;font-size:0.75rem;line-height:1.75}
+.exif-panel.open{display:block}
+.exif-item{display:flex;gap:8px}
+.exif-key{color:var(--outline);flex-shrink:0;width:95px}
+.exif-val{color:var(--text);font-weight:500;word-break:break-all}
+.exif-empty{color:var(--outline);font-style:italic}
+.exif-ai-warn{display:flex;align-items:center;gap:6px;background:rgba(255,204,102,0.12);color:var(--warning);border:1px solid rgba(255,204,102,0.3);border-radius:var(--r-sm);padding:5px 9px;font-size:0.74rem;font-weight:600;margin-bottom:7px}
+.exif-ai-warn .material-symbols-rounded{font-size:13px}
+.card-actions{display:flex;gap:8px;margin-top:2px}
+.card-actions .btn{flex:1}
+
+/* BULK */
+.bulk-actions{display:flex;justify-content:center;align-items:center;gap:14px;flex-wrap:wrap;padding:20px;background:var(--card);border-radius:var(--r-lg);border:1px solid var(--out-var)}
+.bulk-info{font-size:0.85rem;color:var(--text-dim);flex:1;text-align:center}
+
+/* CHIPS */
+.chips{display:flex;flex-wrap:wrap;gap:9px;justify-content:center}
+.chip{background:var(--card);border:1px solid var(--out-var);color:var(--text-dim);padding:7px 15px;border-radius:var(--r-full);font-size:0.8rem;font-weight:500;display:flex;align-items:center;gap:7px}
+.chip .material-symbols-rounded{font-size:15px;color:var(--success)}
+
+/* PRIVACY */
+.privacy{text-align:center;font-size:0.8rem;color:var(--outline);display:flex;align-items:center;justify-content:center;gap:7px}
+.privacy .material-symbols-rounded{font-size:17px;color:var(--primary)}
+
+/* TOAST */
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(90px);background:var(--top);color:var(--text);padding:11px 20px;border-radius:var(--r-full);font-size:0.86rem;font-weight:500;display:flex;align-items:center;gap:9px;box-shadow:0 8px 32px rgba(0,0,0,0.4);transition:transform 400ms var(--ease),opacity 400ms var(--ease);opacity:0;z-index:100;white-space:nowrap}
+.toast.show{transform:translateX(-50%) translateY(0);opacity:1}
+.toast .material-symbols-rounded{font-size:17px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.spin{animation:spin 1s linear infinite;display:inline-block}
+@keyframes fadeIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
+.fade-in{animation:fadeIn 380ms var(--ease) forwards}
+
+/* FOOTER */
+footer{text-align:center;font-size:0.8rem;color:var(--outline);padding:0 24px 36px;position:relative;z-index:1;line-height:1.8}
+footer a{color:var(--primary);text-decoration:none}
+footer a:hover{text-decoration:underline}
+
+@media(max-width:600px){main{padding:28px 14px 80px;gap:24px}.upload-zone{padding:40px 18px}.queue-grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+
+<nav>
+    <div class="brand">
+        <div class="brand-icon"><span class="material-symbols-rounded">auto_fix_high</span></div>
+        AI Label Remover
+    </div>
+    <button class="icon-btn" id="theme-btn" title="Toggle Dark/Light Mode">
+        <span class="material-symbols-rounded" id="theme-icon">light_mode</span>
+    </button>
+</nav>
+
+<main>
+
+    <!-- Single-line title -->
+    <div class="page-title">
+        <h1><span class="material-symbols-rounded" style="font-size:1.8rem;color:var(--primary)">auto_fix_high</span> AI Label Remover</h1>
+        <div class="page-title-sub">Strip C2PA, XMP, EXIF and IPTC metadata - Batch support - 100% offline</div>
+    </div>
+
+    <!-- Upload -->
+    <div>
+        <div class="upload-zone" id="drop-zone">
+            <div class="upload-icon"><span class="material-symbols-rounded">cloud_upload</span></div>
+            <div class="upload-title">Drop images here</div>
+            <div class="upload-sub">JPG, PNG, WebP - Max 20MB each - Multiple files at once</div>
+            <button class="btn btn-primary" id="browse-btn" type="button">
+                <span class="material-symbols-rounded">folder_open</span>
+                Browse Files
+            </button>
+            <input type="file" id="file-input" accept="image/jpeg,image/png,image/webp" multiple style="display:none">
+        </div>
+        <div class="paste-hint">
+            <span class="material-symbols-rounded" style="font-size:15px">content_paste</span>
+            Press <span class="kbd">Ctrl + V</span> to paste image from clipboard
+        </div>
+    </div>
+
+    <!-- Quality -->
+    <div class="quality-wrap">
+        <div class="quality-label">
+            <span class="material-symbols-rounded">high_quality</span>
+            Output Quality
+        </div>
+        <input type="range" id="quality" min="50" max="100" value="92" step="1">
+        <div class="quality-val" id="quality-val">92%</div>
+        <div class="quality-note">(JPEG only)</div>
+    </div>
+
+    <!-- Queue -->
+    <div id="queue-section" style="display:none;flex-direction:column;gap:18px;">
+        <div class="queue-header">
+            <div class="queue-title">
+                Processing Queue
+                <span class="queue-badge" id="queue-badge">0</span>
+            </div>
+            <button class="btn btn-ghost btn-sm" id="clear-btn">
+                <span class="material-symbols-rounded">delete_sweep</span>
+                Clear All
+            </button>
+        </div>
+        <div class="queue-grid" id="queue-grid"></div>
+        <div class="bulk-actions" id="bulk-actions" style="display:none;">
+            <div class="bulk-info" id="bulk-info">All images cleaned!</div>
+            <button class="btn btn-success" id="dl-all-btn">
+                <span class="material-symbols-rounded">download_for_offline</span>
+                Download All as ZIP
+            </button>
+        </div>
+    </div>
+
+    <!-- Chips -->
+    <div class="chips">
+        <div class="chip"><span class="material-symbols-rounded">check_circle</span>C2PA Stripped</div>
+        <div class="chip"><span class="material-symbols-rounded">check_circle</span>XMP Stripped</div>
+        <div class="chip"><span class="material-symbols-rounded">check_circle</span>EXIF Stripped</div>
+        <div class="chip"><span class="material-symbols-rounded">check_circle</span>IPTC Stripped</div>
+        <div class="chip"><span class="material-symbols-rounded">batch_prediction</span>Batch Processing</div>
+        <div class="chip"><span class="material-symbols-rounded">content_paste</span>Clipboard Paste</div>
+        <div class="chip"><span class="material-symbols-rounded">high_quality</span>Quality Control</div>
+        <div class="chip"><span class="material-symbols-rounded">visibility_off</span>Bypasses FB / IG AI Label</div>
+    </div>
+
+    <!-- Privacy -->
+    <div class="privacy">
+        <span class="material-symbols-rounded">shield_lock</span>
+        Your files never leave your device - 100% offline processing.
+    </div>
+
+</main>
+
+<footer>
+    <div>Built with love by <a href="https://www.royaltechbd.com/" target="_blank" rel="noopener">Royal Technologies</a></div>
+    <div style="margin-top:4px;font-size:0.75rem">Open Source - 100% Browser-Based - No Server Upload</div>
+</footer>
+
+<div class="toast" id="toast">
+    <span class="material-symbols-rounded" id="toast-icon">check_circle</span>
+    <span id="toast-msg">Done!</span>
+</div>
+
+<script>
+const dropZone   = document.getElementById('drop-zone');
+const fileInput  = document.getElementById('file-input');
+const browseBtn  = document.getElementById('browse-btn');
+const qualSlider = document.getElementById('quality');
+const qualValEl  = document.getElementById('quality-val');
+const queueSec   = document.getElementById('queue-section');
+const queueGrid  = document.getElementById('queue-grid');
+const queueBadge = document.getElementById('queue-badge');
+const bulkActs   = document.getElementById('bulk-actions');
+const bulkInfo   = document.getElementById('bulk-info');
+const dlAllBtn   = document.getElementById('dl-all-btn');
+const clearBtn   = document.getElementById('clear-btn');
+const themeBtn   = document.getElementById('theme-btn');
+const themeIcon  = document.getElementById('theme-icon');
+const toast      = document.getElementById('toast');
+const toastIcon  = document.getElementById('toast-icon');
+const toastMsg   = document.getElementById('toast-msg');
+
+let cards = {}, cardId = 0, doneCount = 0, isDark = true;
+
+themeBtn.addEventListener('click', function() {
+    isDark = !isDark;
+    document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
+    themeIcon.textContent = isDark ? 'light_mode' : 'dark_mode';
+});
+
+qualSlider.addEventListener('input', function() { qualValEl.textContent = qualSlider.value + '%'; });
+
+browseBtn.addEventListener('click', function(e) { e.stopPropagation(); fileInput.click(); });
+dropZone.addEventListener('click', function() { fileInput.click(); });
+fileInput.addEventListener('change', function(e) {
+    if (e.target.files.length) handleFiles(Array.from(e.target.files));
+    fileInput.value = '';
+});
+
+dropZone.addEventListener('dragover', function(e) { e.preventDefault(); dropZone.classList.add('dragover'); });
+dropZone.addEventListener('dragleave', function() { dropZone.classList.remove('dragover'); });
+dropZone.addEventListener('drop', function(e) {
+    e.preventDefault(); dropZone.classList.remove('dragover');
+    var files = Array.from(e.dataTransfer.files).filter(function(f) { return f.type.startsWith('image/'); });
+    if (files.length) handleFiles(files);
+});
+
+document.addEventListener('paste', function(e) {
+    var items = Array.from(e.clipboardData ? e.clipboardData.items : []);
+    var imgs = items.filter(function(i) { return i.type.startsWith('image/'); }).map(function(i) { return i.getAsFile(); }).filter(Boolean);
+    if (imgs.length) { handleFiles(imgs); showToast('Image pasted from clipboard!'); }
+});
+
+clearBtn.addEventListener('click', function() {
+    queueGrid.innerHTML = '';
+    cards = {}; cardId = 0; doneCount = 0;
+    queueSec.style.display = 'none';
+    bulkActs.style.display = 'none';
+    updateBadge();
+});
+
+var ALLOWED = ['image/jpeg','image/png','image/webp'];
+function handleFiles(files) {
+    var valid   = files.filter(function(f) { return ALLOWED.indexOf(f.type) !== -1 && f.size <= 20971520; });
+    var skipped = files.length - valid.length;
+    if (skipped) showToast(skipped + ' file(s) skipped - wrong type or over 20MB.', 'warn');
+    if (!valid.length) return;
+    queueSec.style.display = 'flex';
+    valid.forEach(processFile);
+    updateBadge();
+}
+
+async function processFile(file) {
+    var id = ++cardId;
+    cards[id] = { blob: null, filename: '', done: false };
+
+    var card = document.createElement('div');
+    card.className = 'img-card fade-in';
+    card.id = 'card-' + id;
+    card.innerHTML =
+        '<div class="card-thumb-wrap">' +
+            '<img class="card-thumb" id="thumb-' + id + '" alt="preview">' +
+            '<div class="card-thumb-badge"><span class="material-symbols-rounded">verified</span>Cleaned</div>' +
+        '</div>' +
+        '<div class="card-body">' +
+            '<div class="card-name" title="' + file.name + '">' + file.name + '</div>' +
+            '<div class="card-meta">' +
+                '<span id="size-orig-' + id + '">' + fmtBytes(file.size) + '</span>' +
+                '<span style="color:var(--out-var)">to</span>' +
+                '<span id="size-clean-' + id + '" style="color:var(--success)">-</span>' +
+            '</div>' +
+            '<div class="status-pill processing" id="status-' + id + '">' +
+                '<span class="material-symbols-rounded spin">sync</span> Reading EXIF...' +
+            '</div>' +
+            '<div class="card-prog"><div class="card-prog-fill" id="prog-' + id + '"></div></div>' +
+            '<div id="exif-wrap-' + id + '"></div>' +
+            '<div class="card-actions" id="actions-' + id + '" style="display:none;"></div>' +
+        '</div>';
+    queueGrid.prepend(card);
+    updateBadge();
+
+    var origURL = URL.createObjectURL(file);
+    document.getElementById('thumb-' + id).src = origURL;
+
+    setProgress(id, 20);
+    var exif = null;
+    try {
+        exif = await exifr.parse(file, {
+            pick: ['Make','Model','DateTimeOriginal','Software','Artist',
+                   'Copyright','ImageDescription','GPSLatitude','GPSLongitude']
+        });
+    } catch(e) { exif = null; }
+
+    renderExif(id, exif);
+    setProgress(id, 55);
+    setStatus(id, 'processing', 'Stripping metadata...');
+
+    try {
+        var quality = parseInt(qualSlider.value) / 100;
+        var blob = await stripMeta(file, quality);
+        cards[id].blob = blob;
+        cards[id].filename = 'clean_' + file.name.replace(/\.[^.]+$/, '') + '.' + getExt(file.type);
+        cards[id].done = true;
+
+        setProgress(id, 100);
+        setStatus(id, 'done', 'All metadata removed!');
+        card.classList.add('done');
+
+        document.getElementById('size-clean-' + id).textContent = fmtBytes(blob.size);
+
+        var cleanURL = URL.createObjectURL(blob);
+        var thumbEl = document.getElementById('thumb-' + id);
+        thumbEl.style.opacity = '0';
+        setTimeout(function() { thumbEl.src = cleanURL; thumbEl.style.opacity = '1'; }, 200);
+
+        var actEl = document.getElementById('actions-' + id);
+        actEl.style.display = 'flex';
+        actEl.innerHTML = '<button class="btn btn-success btn-sm" onclick="downloadOne(' + id + ')">' +
+            '<span class="material-symbols-rounded">download</span>Download</button>';
+
+        doneCount++;
+        checkBulk();
+    } catch(err) {
+        setStatus(id, 'error', 'Processing failed.');
+        card.classList.add('error');
+    }
+    URL.revokeObjectURL(origURL);
+}
+
+function stripMeta(file, quality) {
+    return new Promise(function(resolve, reject) {
+        var reader = new FileReader();
+        reader.onerror = reject;
+        reader.onload = function(e) {
+            var img = new Image();
+            img.onerror = reject;
+            img.onload = function() {
+                var canvas = document.createElement('canvas');
+                canvas.width  = img.naturalWidth;
+                canvas.height = img.naturalHeight;
+                canvas.getContext('2d').drawImage(img, 0, 0);
+                canvas.toBlob(function(blob) {
+                    blob ? resolve(blob) : reject(new Error('toBlob failed'));
+                }, file.type, quality);
+            };
+            img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+    });
+}
+
+var AI_KW = ['firefly','midjourney','dall-e','stable diffusion','openai',
+             'runway','adobe ai','bing image','ideogram','leonardo','imagen'];
+
+function renderExif(id, data) {
+    var wrap = document.getElementById('exif-wrap-' + id);
+    var rows = [], aiDetected = '';
+    if (data) {
+        var map = {
+            'Make':'Camera Brand','Model':'Camera Model',
+            'DateTimeOriginal':'Taken On','Software':'Software',
+            'Artist':'Artist','Copyright':'Copyright','ImageDescription':'Description'
+        };
+        for (var key in map) {
+            if (data[key]) {
+                var val = data[key];
+                if (val instanceof Date) val = val.toLocaleString();
+                var valStr = String(val).substring(0, 90);
+                if (key === 'Software') {
+                    var low = valStr.toLowerCase();
+                    for (var i = 0; i < AI_KW.length; i++) {
+                        if (low.indexOf(AI_KW[i]) !== -1) { aiDetected = valStr; break; }
+                    }
+                }
+                rows.push('<div class="exif-item"><span class="exif-key">' + map[key] +
+                    '</span><span class="exif-val">' + valStr + '</span></div>');
+            }
+        }
+        if (data.GPSLatitude != null && data.GPSLongitude != null) {
+            rows.push('<div class="exif-item"><span class="exif-key">GPS</span>' +
+                '<span class="exif-val">' + data.GPSLatitude.toFixed(5) + ', ' +
+                data.GPSLongitude.toFixed(5) + '</span></div>');
+        }
+    }
+    var aiWarn = aiDetected
+        ? '<div class="exif-ai-warn"><span class="material-symbols-rounded">warning</span>AI tool detected: ' + aiDetected + '</div>'
+        : '';
+    var hasData = rows.length > 0;
+    wrap.innerHTML =
+        '<button class="exif-toggle" id="exif-btn-' + id + '" onclick="toggleExif(' + id + ')">' +
+            '<span class="material-symbols-rounded">expand_more</span>' +
+            (hasData ? 'EXIF: ' + rows.length + ' field(s) found' : 'No EXIF data found') +
+        '</button>' +
+        '<div class="exif-panel" id="exif-panel-' + id + '">' +
+            aiWarn +
+            (hasData ? rows.join('') : '<div class="exif-empty">No readable EXIF metadata found.</div>') +
+        '</div>';
+}
+
+function toggleExif(id) {
+    document.getElementById('exif-btn-' + id).classList.toggle('open');
+    document.getElementById('exif-panel-' + id).classList.toggle('open');
+}
+
+function downloadOne(id) {
+    var c = cards[id];
+    if (!c || !c.blob) return;
+    var url = URL.createObjectURL(c.blob);
+    var a = document.createElement('a');
+    a.href = url; a.download = c.filename;
+    document.body.appendChild(a); a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    showToast('Downloaded!');
+}
+
+dlAllBtn.addEventListener('click', async function() {
+    var ready = Object.values(cards).filter(function(c) { return c.blob; });
+    if (!ready.length) return;
+    dlAllBtn.innerHTML = '<span class="material-symbols-rounded spin">sync</span> Zipping...';
+    dlAllBtn.disabled = true;
+    var zip = new JSZip();
+    ready.forEach(function(c) { zip.file(c.filename, c.blob); });
+    var zipBlob = await zip.generateAsync({ type: 'blob' });
+    var url = URL.createObjectURL(zipBlob);
+    var a = document.createElement('a');
+    a.href = url; a.download = 'cleaned_images.zip';
+    document.body.appendChild(a); a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    dlAllBtn.innerHTML = '<span class="material-symbols-rounded">download_for_offline</span> Download All as ZIP';
+    dlAllBtn.disabled = false;
+    showToast('ZIP downloaded!');
+});
+
+function setStatus(id, type, text) {
+    var icons = { processing:'sync', done:'check_circle', error:'error' };
+    var el = document.getElementById('status-' + id);
+    if (!el) return;
+    el.className = 'status-pill ' + type;
+    el.innerHTML = '<span class="material-symbols-rounded ' + (type === 'processing' ? 'spin' : '') +
+        '">' + icons[type] + '</span>' + text;
+}
+function setProgress(id, pct) {
+    var el = document.getElementById('prog-' + id);
+    if (el) el.style.width = pct + '%';
+}
+function updateBadge() { queueBadge.textContent = Object.keys(cards).length; }
+function checkBulk() {
+    var total = Object.keys(cards).length;
+    if (doneCount >= 2 && doneCount === total) {
+        bulkActs.style.display = 'flex';
+        bulkInfo.textContent = doneCount + ' images cleaned and ready!';
+    }
+}
+function fmtBytes(b) {
+    if (b < 1024) return b + ' B';
+    if (b < 1048576) return (b/1024).toFixed(1) + ' KB';
+    return (b/1048576).toFixed(2) + ' MB';
+}
+function getExt(mime) {
+    var m = {'image/jpeg':'jpg','image/png':'png','image/webp':'webp'};
+    return m[mime] || 'jpg';
+}
+var toastTimer;
+function showToast(msg, type) {
+    toastMsg.textContent = msg;
+    if (type === 'warn') { toastIcon.textContent = 'warning'; toastIcon.style.color = 'var(--warning)'; }
+    else { toastIcon.textContent = 'check_circle'; toastIcon.style.color = 'var(--success)'; }
+    toast.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function() { toast.classList.remove('show'); }, 3500);
+}
+</script>
+</body>
+</html>
+
